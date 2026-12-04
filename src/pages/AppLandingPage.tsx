@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getAppDownloadUrl, isLocalDevelopmentUrl } from '../config/appLinks';
 
-type DownloadPlatform = 'android' | 'ios';
-type LandingMessage = {
+type LandingState = {
   title: string;
   description: string;
+  downloadUrl?: string;
+  loading: boolean;
 };
 
 function isAppleMobile(): boolean {
@@ -18,181 +19,147 @@ function isAndroidMobile(): boolean {
     (/Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0);
 }
 
-
 export default function AppLandingPage() {
-  const [message, setMessage] = useState<LandingMessage | null>(null);
+  const [state, setState] = useState<LandingState>({
+    title: 'Preparando tu descarga',
+    description: 'Estamos comprobando que el APK esté disponible.',
+    loading: true,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const showMessage = (title: string, description: string) => {
-      if (!cancelled) setMessage({ title, description });
-    };
-
-    const checkAndOpenDownload = async (
-      platform: DownloadPlatform,
-      destination: string
-    ) => {
-      try {
-        const url = new URL(destination, window.location.origin);
-        const isHttps = url.protocol === 'https:';
-        const localDevelopment =
-          url.origin === window.location.origin &&
-          isLocalDevelopmentUrl(url.href);
-
-        if (!isHttps && !localDevelopment) {
-          throw new Error('download-insecure-url');
-        }
-
-        if (
-          platform === 'ios' &&
-          !['apps.apple.com', 'testflight.apple.com'].includes(url.hostname.toLowerCase())
-        ) {
-          throw new Error('ios-not-store-link');
-        }
-
-        if (
-          platform === 'android' &&
-          url.origin !== window.location.origin &&
-          url.hostname.toLowerCase() !== 'play.google.com' &&
-          !url.pathname.toLowerCase().endsWith('.apk')
-        ) {
-          throw new Error('android-not-installer-link');
-        }
-
-        if (url.origin === window.location.origin) {
-          const response = await fetch(url, { method: 'HEAD', cache: 'no-store' });
-          if (!response.ok) {
-            throw new Error(`download-http-${response.status}`);
-          }
-
-          const contentType = response.headers.get('content-type')?.split(';')[0];
-          if (
-            platform === 'android' &&
-            contentType &&
-            ![
-              'application/vnd.android.package-archive',
-              'application/octet-stream',
-            ].includes(contentType)
-          ) {
-            throw new Error('download-not-apk');
-          }
-        }
-
-        if (!cancelled) window.location.replace(url.href);
-      } catch (error) {
-        if (cancelled) return;
-
-        if (error instanceof Error && error.message.startsWith('download-http-')) {
-          const statusCode = error.message.replace('download-http-', '');
-          showMessage(
-            'Aplicación no disponible',
-            `El servidor no encontró un instalador publicado (HTTP ${statusCode}). No se ha generado ni descargado ningún archivo.`
-          );
-          return;
-        }
-
-        if (error instanceof Error && error.message === 'download-not-apk') {
-          showMessage(
-            'Archivo de instalación no válido',
-            'El servidor no devolvió un APK. La aplicación no se ha descargado; inténtalo más tarde.'
-          );
-          return;
-        }
-
-        if (error instanceof Error && error.message === 'ios-not-store-link') {
-          showMessage(
-            'Enlace iOS no válido',
-            'El QR necesita un enlace publicado de App Store o TestFlight. Un archivo IPA directo no se puede instalar desde Safari.'
-          );
-          return;
-        }
-
-        if (
-          error instanceof Error &&
-          ['download-insecure-url', 'android-not-installer-link'].includes(error.message)
-        ) {
-          showMessage(
-            'Enlace de descarga no válido',
-            'Configura una dirección HTTPS del APK publicado o de Google Play. No se inició ninguna descarga.'
-          );
-          return;
-        }
-
-        showMessage(
-          platform === 'ios' ? 'No se pudo abrir la aplicación' : 'No se pudo conectar',
-          platform === 'ios'
-            ? 'No se pudo acceder al enlace de distribución de Apple. Comprueba tu conexión e inténtalo de nuevo.'
-            : 'No se pudo comprobar el instalador en el servidor. Comprueba tu conexión e inténtalo de nuevo.'
-        );
-      }
-    };
-
+  const checkDownload = useCallback(async () => {
     if (isAppleMobile()) {
-      const destination = getAppDownloadUrl('ios');
-      if (destination) {
-        void checkAndOpenDownload('ios', destination);
-      } else {
-        showMessage(
-          'Solo Android',
-          'La aplicación móvil está disponible solo para Android. En iPhone puedes continuar usando la tienda web.'
-        );
-      }
-    } else if (isAndroidMobile()) {
-      const destination = getAppDownloadUrl('android');
-      if (destination) {
-        void checkAndOpenDownload('android', destination);
-      } else {
-        showMessage(
-          'Aplicación Android no publicada',
-          'Todavía no hay un APK de Android disponible para descargar.'
-        );
-      }
-    } else {
-      window.location.replace('/');
+      setState({
+        title: 'Disponible para Android',
+        description: 'La aplicación móvil está disponible solo para Android. Puedes seguir usando la tienda desde este celular.',
+        loading: false,
+      });
+      return;
     }
 
-    return () => {
-      cancelled = true;
-    };
+    if (!isAndroidMobile()) {
+      setState({
+        title: 'Aplicación María Deluxe',
+        description: 'Escanea este código con un celular Android para descargar la aplicación.',
+        loading: false,
+      });
+      return;
+    }
+
+    const destination = getAppDownloadUrl('android');
+    if (!destination) {
+      setState({
+        title: 'APK no disponible',
+        description: 'Todavía no hay una aplicación Android publicada para descargar.',
+        loading: false,
+      });
+      return;
+    }
+
+    try {
+      const url = new URL(destination, window.location.origin);
+      const localDevelopment = url.origin === window.location.origin && isLocalDevelopmentUrl(url.href);
+      if (url.protocol !== 'https:' && !localDevelopment) {
+        throw new Error('download-insecure-url');
+      }
+      if (url.origin !== window.location.origin &&
+          url.hostname.toLowerCase() !== 'play.google.com' &&
+          !url.pathname.toLowerCase().endsWith('.apk')) {
+        throw new Error('android-not-installer-link');
+      }
+
+      if (url.origin === window.location.origin) {
+        const response = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        if (!response.ok) throw new Error(`download-http-${response.status}`);
+        const contentType = response.headers.get('content-type')?.split(';')[0];
+        if (contentType && ![
+          'application/vnd.android.package-archive',
+          'application/octet-stream',
+        ].includes(contentType)) {
+          throw new Error('download-not-apk');
+        }
+      }
+
+      setState({
+        title: 'Tu aplicación está lista',
+        description: 'Pulsa el botón para descargar el APK. Al terminar, ábrelo desde Descargas para instalar María Deluxe.',
+        downloadUrl: url.href,
+        loading: false,
+      });
+    } catch (error) {
+      let description = 'No pudimos comprobar la descarga. Revisa tu conexión e inténtalo de nuevo.';
+      let title = 'No se pudo comprobar el APK';
+      if (error instanceof Error && error.message.startsWith('download-http-')) {
+        const status = error.message.replace('download-http-', '');
+        title = 'Aplicación no disponible';
+        description = `El servidor respondió con el error ${status}; no se inició ninguna descarga.`;
+      } else if (error instanceof Error && error.message === 'download-not-apk') {
+        title = 'Archivo de instalación no válido';
+        description = 'El servidor no devolvió un APK instalable. No se inició ninguna descarga.';
+      } else if (error instanceof Error && error.message === 'download-insecure-url') {
+        title = 'Enlace no seguro';
+        description = 'La descarga necesita una dirección HTTPS válida.';
+      } else if (error instanceof Error && error.message === 'android-not-installer-link') {
+        title = 'Enlace de descarga no válido';
+        description = 'Configura un enlace HTTPS al APK publicado o a Google Play.';
+      }
+      setState({ title, description, loading: false });
+    }
   }, []);
 
-  if (!message) {
-    return (
-      <p className="sr-only" role="status" aria-live="polite">
-        Comprobando la disponibilidad de la aplicación…
-      </p>
-    );
-  }
+  useEffect(() => {
+    void checkDownload();
+  }, [checkDownload]);
 
   return (
-    <section className="mx-auto flex w-full max-w-2xl flex-1 items-center px-5 py-14 sm:px-8">
-      <div className="w-full rounded-[28px] border border-[#C9A465]/35 bg-[#FCF9F5] p-7 text-center shadow-[0_28px_65px_-30px_rgba(0,0,0,0.35)] sm:p-10">
-        <p className="text-[10px] font-semibold tracking-[0.22em] text-[#9C763B] uppercase">
-          App María Deluxe
+    <main className="flex min-h-[100svh] w-full items-center justify-center bg-[#FCF9F5] px-5 py-10 text-[#1D181A]">
+      <section className="w-full max-w-md rounded-[32px] border border-[#C9A465]/35 bg-white/90 px-7 py-10 text-center shadow-[0_24px_70px_-36px_rgba(29,24,26,0.32)] sm:px-10">
+        <img
+          src="/assets/md-logo.png"
+          alt="María Deluxe"
+          className="mx-auto h-20 w-auto object-contain"
+        />
+        <p className="mt-5 text-[10px] font-semibold tracking-[0.28em] text-[#9C763B] uppercase">
+          Belleza que resalta tu esencia
         </p>
-        <h1 className="mt-3 font-serif-editorial text-3xl font-semibold text-[#1D181A]">
-          {message.title}
+        <h1 className="mt-4 font-serif-editorial text-3xl font-semibold leading-tight">
+          {state.title}
         </h1>
-        <p className="mx-auto mt-3 max-w-[48ch] text-sm leading-relaxed text-[#5C4E53]" role="alert">
-          {message.description}
+        <p className="mx-auto mt-3 max-w-[42ch] text-sm leading-relaxed text-[#6C5D62]" role="status" aria-live="polite">
+          {state.description}
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded-full border border-[#C9A465]/50 px-5 py-2.5 text-sm font-medium text-[#765A2D] transition hover:bg-[#F5EDE4]"
-          >
-            Reintentar
-          </button>
-          <a
-            href="/"
-            className="rounded-full bg-[#1D181A] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#5C4E53]"
-          >
-            Abrir tienda web
-          </a>
-        </div>
-      </div>
-    </section>
+        {state.loading ? (
+          <div className="mx-auto mt-8 h-1.5 w-40 overflow-hidden rounded-full bg-[#F1E8EE]">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-[#9456A2]" />
+          </div>
+        ) : (
+          <div className="mt-8 flex flex-col justify-center gap-3">
+            {state.downloadUrl && (
+              <a
+                href={state.downloadUrl}
+                download={state.downloadUrl.startsWith(window.location.origin) ? 'maria-deluxe.apk' : undefined}
+                className="rounded-full bg-[#9456A2] px-6 py-4 text-sm font-semibold tracking-[0.12em] text-white uppercase transition hover:bg-[#784387] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#9456A2]"
+              >
+                Descargar APK
+              </a>
+            )}
+            <a
+              href="/"
+              className="rounded-full border border-[#E7DCE2] px-6 py-3 text-sm font-medium text-[#6C5D62] transition hover:bg-[#FCF9F5]"
+            >
+              Abrir tienda web
+            </a>
+            {!state.downloadUrl && state.title !== 'Disponible para Android' && (
+              <button
+                type="button"
+                onClick={() => void checkDownload()}
+                className="rounded-full px-6 py-3 text-sm font-medium text-[#9456A2] underline underline-offset-4"
+              >
+                Reintentar
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }

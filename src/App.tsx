@@ -137,20 +137,29 @@ function AnimatedRoutes() {
 }
 
 function AppShell() {
+  const { pathname } = useLocation();
+  const isInstallRoute = pathname === '/install' || pathname === '/app';
+
   return (
     <>
       <ScrollToTop />
-      <ScrollTransitions />
-      <FallingMakeup />
+      {!isInstallRoute && <ScrollTransitions />}
+      {!isInstallRoute && <FallingMakeup />}
       <div className="relative z-10 flex min-h-screen flex-col text-[#1D181A]">
-        <Navbar />
-        <div className="flex-1">
+        {isInstallRoute ? (
           <AnimatedRoutes />
-        </div>
-        <Footer />
+        ) : (
+          <>
+            <Navbar />
+            <div className="flex-1">
+              <AnimatedRoutes />
+            </div>
+            <Footer />
+          </>
+        )}
       </div>
-      <CartDrawer />
-      <QuickViewModal />
+      {!isInstallRoute && <CartDrawer />}
+      {!isInstallRoute && <QuickViewModal />}
       <ToastStack />
     </>
   );

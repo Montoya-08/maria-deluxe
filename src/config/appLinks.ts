@@ -70,13 +70,8 @@ function isPrivateDevelopmentUrl(value: string): boolean {
 
 /** QR smart link: Android downloads the APK; iOS displays the Android-only message. */
 export function getMobileAppUrl(): string | null {
-  const configured = clean(env.VITE_MOBILE_APP_URL);
-  if (configured) {
-    return isPublicHttpsUrl(configured) || isPrivateDevelopmentUrl(configured)
-      ? configured
-      : null;
-  }
-
+  // Derive the QR destination from the site currently being viewed. A stale
+  // VITE_MOBILE_APP_URL can send phones to localhost, a preview, or a login page.
   if (typeof window !== 'undefined') {
     const origin = window.location.origin;
     if (!isPublicHttpsUrl(origin) && !isPrivateDevelopmentUrl(origin)) return null;
