@@ -1,0 +1,23 @@
+# Dependencias (Vercel las instala en cada build)
+node_modules/
+
+# Salida de build
+dist/
+build/
+.vite/
+
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+.vercel
+
+# Estado de herramientas locales
+.tmp/
+.appdata/
+.cache/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+*.log
