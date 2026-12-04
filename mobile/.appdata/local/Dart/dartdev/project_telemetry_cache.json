@@ -1,0 +1,1 @@
+{"version":1,"projects":{"02c219ff0c9feee7":{"last_sent_seconds":1796328418,"content_hash":"7f669688b5dcc0e7","public_dependencies":["cross_file","flutter_lints","material_ui","share_plus","shared_preferences","url_launcher","webview_flutter"],"has_flutter_sdk":true,"environment_sdk":">=3.4.0 <4.0.0"}}}

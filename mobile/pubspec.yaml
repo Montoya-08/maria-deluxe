@@ -1,0 +1,37 @@
+name: maria_deluxe
+description: María Deluxe — boutique móvil de belleza, cuidado y estilo.
+publish_to: "none"
+version: 1.0.5+6
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cross_file: ^0.3.4+2
+  material_ui: ^1.12.0
+  shared_preferences: ^2.5.3
+  share_plus: ^12.0.2
+  url_launcher: ^6.3.2
+  webview_flutter: ^4.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/catalog.json
+    - assets/images/
+    - assets/images/doll_layers/
+    - assets/three/
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
+    - family: CormorantGaramond
+      fonts:
+        - asset: assets/fonts/CormorantGaramond.ttf

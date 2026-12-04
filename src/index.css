@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --md-ivory: #FCF9F5;
+    --md-beige: #F5EDE4;
+    --md-nude: #EBD5C8;
+    --md-pink-soft: #F7DCE4;
+    --md-pink: #E8A5B8;
+    --md-rose-deep: #B56279;
+    --md-gold: #C9A465;
+    --md-gold-soft: #E4CBA0;
+    --md-charcoal: #1D181A;
+    --md-muted: #6C5D62;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--md-ivory);
+    color: var(--md-charcoal);
+  }
+
+  h1, h2, h3, .font-serif-editorial {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+}
+
+.luxury-gradient-bg {
+  background:
+    radial-gradient(circle at 18% 20%, rgba(247, 220, 228, 0.72) 0%, transparent 48%),
+    radial-gradient(circle at 82% 25%, rgba(235, 213, 200, 0.68) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(228, 203, 160, 0.28) 0%, transparent 55%),
+    #FCF9F5;
+}
+
+.gold-hairline {
+  border-color: rgba(201, 164, 101, 0.28);
+}
+
+.gold-text-gradient {
+  background: linear-gradient(120deg, #9C763B 0%, #C9A465 45%, #E4CBA0 70%, #9C763B 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glass-ivory {
+  background: rgba(252, 249, 245, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, -72px, 0) rotate(-0.8deg);
+  transform-origin: center top;
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 750ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.scroll-reveal.scroll-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(0deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal,
+  .scroll-reveal.scroll-reveal-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F5EDE4;
+}
+::-webkit-scrollbar-thumb {
+  background: #D8B9C3;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C9A465;
+}

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+      body { font-family: Arial, sans-serif; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
+      .card { position: relative; width: 100%; aspect-ratio: 4 / 5; perspective: 1000px; border: 1px solid #EBD5C8; border-radius: 26px; background: white; box-shadow: 0 2px 8px #1D181A12; }
+      .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 700ms ease-in-out; border-radius: inherit; }
+      .card.flipped .inner { transform: rotateY(180deg); }
+      .face { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: inherit; backface-visibility: hidden; }
+      .front { background: #fff; }
+      .preview { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #F5EDE4; }
+      .meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px; background: white; }
+      .name { margin: 0; color: #1D181A; font-family: Georgia, serif; font-size: 16px; line-height: 1.12; font-weight: 600; }
+      .badge { flex: 0 0 auto; border: 1px solid #C9A46559; border-radius: 999px; padding: 5px 7px; color: #9C763B; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+      .back { align-items: center; justify-content: center; padding: 18px 14px; background: #1D181A; color: white; text-align: center; transform: rotateY(180deg); }
+      .eyebrow { margin-bottom: 8px; color: #E4CBA0; font-size: 9px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+      .back .name { color: white; font-size: 22px; }
+      .description { margin: 10px 0 14px; color: #ffffffcc; font-size: 12px; line-height: 1.45; }
+      .more { display: inline-block; border: 1px solid #E4CBA0; border-radius: 999px; padding: 7px 13px; color: #E4CBA0; font-size: 12px; font-weight: 600; }
+      @media (prefers-reduced-motion: reduce) { .inner { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="grid" class="grid" aria-label="Categorías con productos 3D"></main>
+    <script src="category_showcase.js"></script>
+    <script>
+      (() => {
+        window.addEventListener('error', (event) => window.Category3DLog?.postMessage(event.message));
+        window.addEventListener('unhandledrejection', (event) => window.Category3DLog?.postMessage(String(event.reason)));
+        const api = window.MDCategoryShowcase;
+        const grid = document.getElementById('grid');
+        if (!api || !grid) {
+          window.Category3DLog?.postMessage('Three.js bundle or category grid is missing.');
+          return;
+        }
+
+        const { THREE, RoomEnvironment, categories, buildCosmeticModel } = api;
+        grid.innerHTML = categories.map((category, index) => `
+          <article class="card" data-index="${index}">
+            <div class="inner">
+              <section class="face front">
+                <div class="preview" data-preview="${index}"></div>
+                <div class="meta"><h2 class="name">${category.name}</h2><span class="badge">3D MD</span></div>
+              </section>
+              <section class="face back">
+                <span class="eyebrow">Descubre</span>
+                <h2 class="name">${category.name}</h2>
+                <p class="description">${category.description}</p>
+                <span class="more">Ver más&nbsp; →</span>
+              </section>
+            </div>
+          </article>`).join('');
+        window.Category3DLog?.postMessage(`Built ${categories.length} category cards.`);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
+        camera.position.set(0.6, 0.7, 5.2);
+        camera.lookAt(0, 0, 0);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setClearColor(0x000000, 0);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+        grid.style.position = 'relative';
+        grid.appendChild(renderer.domElement);
+
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const room = new RoomEnvironment();
+        const environment = pmrem.fromScene(room, 0.04);
+        scene.environment = environment.texture;
+        room.dispose();
+        scene.add(new THREE.HemisphereLight('#FFF7F0', '#9A747D', 1.7));
+        const key = new THREE.DirectionalLight('#FFF7F0', 2.3);
+        key.position.set(3.5, 5.5, 4.5);
+        scene.add(key);
+        const fill = new THREE.DirectionalLight('#F7DCE4', 1.5);
+        fill.position.set(-4.5, 2.5, -3.5);
+        scene.add(fill);
+        const accent = new THREE.PointLight('#E4CBA0', 0.65, 12);
+        accent.position.set(1.2, -1.2, 3);
+        scene.add(accent);
+
+        const models = new Map();
+        categories.forEach((category) => {
+          const { group } = buildCosmeticModel(category.type, category.shade, category.separateParts);
+          group.name = category.name;
+          group.scale.setScalar(0.94);
+          models.set(category.name, group);
+          scene.add(group);
+        });
+        const previews = Array.from(grid.querySelectorAll('[data-preview]'));
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let visible = true;
+        const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+        observer.observe(grid);
+
+        const render = (time = 0) => {
+          if (!visible) return;
+          const bounds = grid.getBoundingClientRect();
+          if (!bounds.width || !bounds.height) return;
+          renderer.setSize(bounds.width, bounds.height, false);
+          renderer.setScissorTest(false);
+          renderer.clear(true, true, true);
+          renderer.setScissorTest(true);
+          previews.forEach((preview, index) => {
+            const card = preview.closest('.card');
+            if (!card || card.classList.contains('flipped')) return;
+            const area = preview.getBoundingClientRect();
+            const width = area.width;
+            const height = area.height;
+            if (!width || !height) return;
+            const category = categories[index];
+            const model = models.get(category.name);
+            models.forEach((item) => { item.visible = item === model; });
+            if (!reducedMotion) model.rotation.y = time * 0.00028;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            const x = area.left - bounds.left;
+            const y = bounds.bottom - area.bottom;
+            renderer.setViewport(x, y, width, height);
+            renderer.setScissor(x, y, width, height);
+            renderer.render(scene, camera);
+          });
+          renderer.setScissorTest(false);
+        };
+        let frame = 0;
+        let lastFrame = 0;
+        const animate = (time) => {
+          frame = requestAnimationFrame(animate);
+          if (!reducedMotion && time - lastFrame >= 50) {
+            lastFrame = time;
+            render(time);
+          }
+        };
+        const resize = new ResizeObserver(() => render());
+        resize.observe(grid);
+        window.addEventListener('resize', () => render());
+        render();
+        if (!reducedMotion) frame = requestAnimationFrame(animate);
+
+        window.flipCategory = (index) => {
+          grid.querySelector(`[data-index="${index}"]`)?.classList.toggle('flipped');
+          render();
+        };
+        window.openCategory = (index) => {
+          const category = categories[index];
+          const slug = category?.categorySlugs?.[0];
+          if (slug && window.CategoryNavigation) window.CategoryNavigation.postMessage(slug);
+        };
+        window.categoryShowcaseReady = true;
+        window.Category3DLog?.postMessage('WebGL category showcase ready.');
+        window.addEventListener('pagehide', () => {
+          cancelAnimationFrame(frame);
+          observer.disconnect();
+          resize.disconnect();
+          environment.dispose();
+          pmrem.dispose();
+          renderer.dispose();
+        });
+      })();
+    </script>
+  </body>
+</html>
